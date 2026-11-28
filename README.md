@@ -12,6 +12,7 @@ A collection of devcontainer features that keep tool credentials and state in Do
 | [`glab`](#glab) | `ghcr.io/sarisia/devcontainer-features/glab:3` | — | `~/.config/glab-cli` |
 | [`codex`](#codex) | `ghcr.io/sarisia/devcontainer-features/codex:4` | npm | `~/.codex` (incl. login), `~/.agents` |
 | [`fish`](#fish) | `ghcr.io/sarisia/devcontainer-features/fish:2` | — | fish history |
+| [`aws`](#aws) | `ghcr.io/sarisia/devcontainer-features/aws:1` | — | `~/.aws` (incl. SSO cache) |
 
 > **npm**: can be installed natively on the host or via the [`ghcr.io/devcontainers/features/node:2`](https://github.com/devcontainers/features/tree/main/src/node) devcontainer feature.
 
@@ -132,4 +133,18 @@ If history isn't persisting, run this inside the container to see fish's own (no
 
 ```sh
 fish --debug=history,history_file -c 'echo x; history save'
+```
+
+---
+
+### `aws`
+
+Installs [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) from the official installer to `/usr/local/bin/aws` and the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) from its `.deb`, and keeps `~/.aws` in the `aws-config-${devcontainerId}` volume at `/mnt/aws-config`: `aws configure` / `aws sso login` once per container — see [How state is kept](#how-state-is-kept).
+
+`~/.aws` is a symlink, not `AWS_CONFIG_FILE` / `AWS_SHARED_CREDENTIALS_FILE`, because the SSO and CLI caches always live under `~/.aws`. It is left alone if the image already has `~/.aws`.
+
+```json
+"features": {
+    "ghcr.io/sarisia/devcontainer-features/aws:1": {}
+}
 ```
