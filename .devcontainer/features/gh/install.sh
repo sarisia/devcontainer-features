@@ -19,23 +19,21 @@ find_bin() {
 if bin="$(find_bin gh)"; then
     echo "gh: already installed at ${bin}; skipping install"
 else
-    # Install via the official GitHub CLI apt repository
-    # https://github.com/cli/cli/blob/trunk/docs/install_linux.md#debian
+    # .deb from GitHub releases: the cli.github.com apt repository only serves
+    # the latest release, so it can't install a pinned version.
     apt-get update
-    apt-get install -y curl gpg
+    apt-get install -y --no-install-recommends ca-certificates curl
 
-    mkdir -p -m 755 /etc/apt/keyrings
-    out="$(mktemp)"
-    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o "${out}"
-    cat "${out}" | tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
-    chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+    GH_VERSION="${VERSION:-latest}"
+    if [ "$GH_VERSION" = latest ]; then
+        GH_VERSION="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+            https://github.com/cli/cli/releases/latest)")"
+    fi
+    GH_VERSION="${GH_VERSION#v}"
 
-    mkdir -p -m 755 /etc/apt/sources.list.d
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-        | tee /etc/apt/sources.list.d/github-cli.list > /dev/null
-
-    apt-get update
-    apt-get install -y gh
+    deb="$(mktemp -d)/gh_${GH_VERSION}_linux_$(dpkg --print-architecture).deb"
+    curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$(basename "$deb")" -o "$deb"
+    apt-get install -y "$deb"
 fi
 
 # Install gh extensions

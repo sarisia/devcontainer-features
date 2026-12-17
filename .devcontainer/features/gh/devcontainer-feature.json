@@ -1,6 +1,6 @@
 {
     "id": "gh",
-    "version": "3.2.0",
+    "version": "3.3.0",
     "name": "gh",
     "mounts": [
         {
@@ -13,6 +13,11 @@
         "GH_CONFIG_DIR": "/mnt/gh-config"
     },
     "options": {
+        "version": {
+            "type": "string",
+            "default": "latest",
+            "description": "gh release to install from GitHub (e.g. 2.63.2), or `latest`."
+        },
         "extensions": {
             "type": "string",
             "default": "github/gh-stack",
