@@ -140,7 +140,7 @@ fish --debug=history,history_file -c 'echo x; history save'
 
 ### `aws`
 
-Installs [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) from the official installer to `/usr/local/bin/aws` and the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) from its `.deb`, and keeps `~/.aws` in the `aws-config-${devcontainerId}` volume at `/mnt/aws-config`: `aws configure` / `aws sso login` once per container — see [How state is kept](#how-state-is-kept).
+Installs [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) from the official installer to `/usr/local/bin/aws` and the [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) from its `.deb`, and keeps `~/.aws` in the `aws-config-${devcontainerId}` volume at `/mnt/aws-config`: `aws login` once per container — see [How state is kept](#how-state-is-kept).
 
 `~/.aws` is a symlink, not `AWS_CONFIG_FILE` / `AWS_SHARED_CREDENTIALS_FILE`, because the SSO and CLI caches always live under `~/.aws`. It is left alone if the image already has `~/.aws`.
 
@@ -149,3 +149,19 @@ Installs [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-s
     "ghcr.io/sarisia/devcontainer-features/aws:1": {}
 }
 ```
+
+- **Log in with `aws login`** and pick a read-only role. The login is limited to the console session you pick. It refreshes itself until that role's session ends (12 hours at most), then you log in again. The role needs the `SignInLocalDevelopmentAccess` managed policy or equivalent permissions. Use `aws login --remote` if the browser can't reach the container.
+- **Avoid `aws sso login`.** Its token can get credentials for every account and role assigned to you, so a per-container volume doesn't limit it. To clean up an existing volume, run `aws sso logout`, then remove the `sso_*` settings and `[sso-session ...]` blocks from `~/.aws/config`.
+- **Never approve a sign-in page you didn't start.** Anything in the container, including a coding agent, can run `aws login`.
+
+For a one-off command that needs more permissions, prefix it with `awsjail` and pick the elevated role in the browser:
+
+```sh
+awsjail npx cdk deploy
+```
+
+`awsjail [--remote] COMMAND` runs `aws login` into a temporary directory in RAM (`/dev/shm/awsjail.*`), runs the command with only that login, then deletes the directory, also when the command fails or is interrupted. `~/.aws` isn't touched.
+
+- Other processes of the same user can read the login while the command runs. The login is deleted, not revoked: a copy taken in that time works until the role's session ends.
+- `AWS_PROFILE`, `AWS_ACCESS_KEY_ID` and similar variables that would override the login are ignored, with a message for each.
+- CDK CLI 2.1034.0 or later is required to use `aws login` credentials.

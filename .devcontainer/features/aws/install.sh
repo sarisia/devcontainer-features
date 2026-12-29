@@ -56,6 +56,8 @@ else
     dpkg -i "${tmpdir}/session-manager-plugin.deb"
 fi
 
+install -m 0755 "$(dirname "$0")/awsjail" /usr/local/bin/awsjail
+
 # A fresh named volume copies the ownership and contents of its image mount
 # point, so this hands the volumes to the remote user without a runtime chown.
 REMOTE_USER="${_REMOTE_USER:-root}"

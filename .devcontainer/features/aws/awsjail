@@ -1,0 +1,39 @@
+#!/bin/bash
+# Usage: awsjail [--remote] COMMAND [ARGS...]
+# Runs COMMAND with its own `aws login`, which is deleted when COMMAND ends.
+# ~/.aws is neither read by COMMAND nor changed.
+
+set -uo pipefail
+
+login_args=()
+if [ "${1:-}" = "--remote" ]; then
+    login_args+=(--remote)
+    shift
+fi
+if [ $# -eq 0 ] || [[ "$1" == -* ]]; then
+    echo "usage: awsjail [--remote] COMMAND [ARGS...]" >&2
+    exit 2
+fi
+
+# `aws login` always writes its tokens to a file, so keep them in RAM.
+dir="$(mktemp -d /dev/shm/awsjail.XXXXXX)" || exit 1
+trap 'rm -rf "$dir"' EXIT
+
+region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region 2>/dev/null)}}"
+
+export AWS_CONFIG_FILE="$dir/config"
+export AWS_SHARED_CREDENTIALS_FILE="$dir/credentials"
+export AWS_LOGIN_CACHE_DIRECTORY="$dir/cache"
+# These would take precedence over the login.
+for var in AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
+    if [ -n "${!var+set}" ]; then
+        echo "awsjail: ignoring $var" >&2
+        unset "$var"
+    fi
+done
+
+if [ -n "$region" ]; then
+    aws configure set region "$region" || exit
+fi
+aws login "${login_args[@]}" || exit
+"$@"
