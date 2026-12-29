@@ -59,13 +59,21 @@ su "${_REMOTE_USER:-root}" -s /bin/sh -c 'cd "$1" && gh extension install .' _ "
 # Install the official gh agent skill from cli/cli, pinned to the gh version we
 # just installed so the guidance matches the binary. Falls back to the default
 # branch for versions whose tag predates skills/.
-# Runs as root: --dir puts the skill in a system path, and the lockfile gh writes
-# lands in root's throwaway ~/.agents, never in $_REMOTE_USER's mounted home.
+# Uses the source tarball since `gh skill install` requires login as of 2.108.0:
+# https://github.com/cli/cli/issues/15374
 SKILLS="$SHARE/skills"
 install -d -m 0755 "$SKILLS"
+if ! command -v curl >/dev/null; then
+    apt-get update
+    apt-get install -y curl ca-certificates
+fi
+fetch_skill() {
+    curl -fsSL "https://github.com/cli/cli/archive/$1.tar.gz" \
+        | tar -xz -C "$SKILLS" --no-same-owner --strip-components=2 \
+            --wildcards --no-wildcards-match-slash '*/skills/gh'
+}
 GH_VERSION="$(gh --version | awk 'NR==1 {print $3}')"
-gh skill install cli/cli gh --pin "v${GH_VERSION}" --force --dir "$SKILLS" \
-    || gh skill install cli/cli gh --force --dir "$SKILLS"
+fetch_skill "refs/tags/v${GH_VERSION}" || fetch_skill HEAD
 
 # Expose the single copy to each agent's system-wide skills dir. Both are
 # outside the volumes the claude/codex features own, so nothing here can
@@ -76,8 +84,8 @@ ln -sfn "$SKILLS/gh" /etc/claude-code/.claude/skills/gh
 install -d -m 0755 /etc/codex/skills                 # Codex, admin scope
 ln -sfn "$SKILLS/gh" /etc/codex/skills/gh
 
-# `gh extension install` and `gh skill install` above can write config.yml at
-# build time, into ~/.config/gh or GH_CONFIG_DIR. Discard it: a fresh named
+# `gh extension install` above can write config.yml at build time, into
+# ~/.config/gh or GH_CONFIG_DIR. Discard it: a fresh named
 # volume copies its image mount point, so it would seed every new gh-config
 # volume. Recreated empty and owned by the remote user, which the volume
 # inherits without a runtime chown.
